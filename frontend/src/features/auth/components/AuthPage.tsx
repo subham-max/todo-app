@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/authContext'
-import { signIn } from '../api/authApi'
+import { register, signIn } from '../api/authApi'
 import { useApi } from '../../../shared/api/apiContext'
 import { Button } from '../../../shared/components/Button'
 import { TextField } from '../../../shared/components/TextField'
@@ -27,23 +27,25 @@ export function AuthPage({ mode }: AuthPageProps) {
     setNotice('')
     setErrorMessage('')
 
-    if (isSignup) {
-      setNotice('Account creation is not available yet. No information was submitted.')
-      return
-    }
-
     const formData = new FormData(event.currentTarget)
+    const name = String(formData.get('name') ?? '').trim()
     const email = String(formData.get('email') ?? '').trim()
     const password = String(formData.get('password') ?? '')
 
     setIsSubmitting(true)
     try {
-      const session = await signIn(api, { email, password })
+      const session = isSignup
+        ? await register(api, { name, email, password })
+        : await signIn(api, { email, password })
       setSession(session)
       navigate('/app/today', { replace: true })
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Unable to sign in. Please try again.',
+        error instanceof Error
+          ? error.message
+          : isSignup
+            ? 'Unable to create account. Please try again.'
+            : 'Unable to sign in. Please try again.',
       )
     } finally {
       setIsSubmitting(false)
@@ -114,7 +116,13 @@ export function AuthPage({ mode }: AuthPageProps) {
         {notice && <p className="form-notice" role="status">{notice}</p>}
 
         <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
-          {isSubmitting ? 'Signing in…' : isSignup ? 'Create account' : 'Sign in'}
+          {isSubmitting
+            ? isSignup
+              ? 'Creating account…'
+              : 'Signing in…'
+            : isSignup
+              ? 'Create account'
+              : 'Sign in'}
           {!isSubmitting && <span aria-hidden="true">→</span>}
         </Button>
       </form>
